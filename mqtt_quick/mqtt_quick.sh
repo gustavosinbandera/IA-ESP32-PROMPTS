@@ -12,6 +12,8 @@ Usage:
   sudo ./mqtt_quick.sh install
   sudo ./mqtt_quick.sh uninstall
   sudo ./mqtt_quick.sh status
+  sudo ./mqtt_quick.sh start
+  sudo ./mqtt_quick.sh stop
   sudo ./mqtt_quick.sh test
 EOF
 }
@@ -228,13 +230,77 @@ uninstall() {
   log "Done."
 }
 
+stop_cmd() {
+  require_root
+  require_ubuntu
+
+  if ! svc_exists; then
+    log "mosquitto.service not found (is mosquitto installed?)"
+    exit 1
+  fi
+
+  if svc_is_active; then
+    log "Stopping mosquitto"
+    systemctl stop mosquitto >/dev/null 2>&1 || true
+  else
+    log "mosquitto is already stopped"
+  fi
+
+  log "Runtime status:"
+  if svc_is_active; then
+    log "Runtime: ACTIVE (stop may have failed; check: sudo systemctl status mosquitto)"
+    exit 1
+  else
+    log "Runtime: NOT active"
+  fi
+
+  log "Port 1883:"
+  show_port_1883
+}
+
+start_cmd() {
+  require_root
+  require_ubuntu
+
+  if ! svc_exists; then
+    log "mosquitto.service not found (is mosquitto installed?)"
+    exit 1
+  fi
+
+  # "Como estaba on boot": si está ENABLED, lo levantamos (igual que al boot).
+  # Si está DISABLED, no lo forzamos a iniciar (porque en boot tampoco iniciaría).
+  if svc_is_enabled; then
+    log "Starting mosquitto (boot is ENABLED)"
+    systemctl start mosquitto >/dev/null 2>&1 || true
+  else
+    log "Boot is NOT enabled for mosquitto; not starting (matches boot behavior)."
+    log "Tip: enable it with: sudo systemctl enable mosquitto"
+    exit 1
+  fi
+
+  log "Runtime status:"
+  if svc_is_active; then
+    log "Runtime: ACTIVE"
+  else
+    log "Runtime: NOT active (check: sudo systemctl status mosquitto)"
+    exit 1
+  fi
+
+  log "Port 1883:"
+  show_port_1883
+}
+
+
+
 main() {
   local cmd="${1:-}"
   case "$cmd" in
     install)   install ;;
     uninstall) uninstall ;;
     status)    status_cmd ;;
+    stop)      stop_cmd ;;
     test)      test_cmd ;;
+    start)     start_cmd ;;
     *) usage; exit 2 ;;
   esac
 }
